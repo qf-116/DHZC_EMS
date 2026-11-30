@@ -204,7 +204,7 @@ export default function RuleFormBody({
           {form.type === 'program' && (
             <>
               <div style={{ fontSize: 12, color: '#5d6b78', lineHeight: 1.7 }}>
-                基准值取自「程序 | 版本」NC 基线（MES 下发后由比对引擎自动解析，见 NC参数映射配置 / MES程序下发记录），无需录入阈值；
+                基准值取自「程序 | 版本」NC 基线（MES 下发后由比对引擎自动解析，S/F 与采集指标的对应关系为平台级固定映射，见 MES程序下发页说明），无需录入阈值；
                 本处配置偏离基准的判定范围与防抖时长。逐参数共用同一容差（进给倍率 / 主轴倍率 / 实际转速 / 实际进给）。
               </div>
               <Space wrap>

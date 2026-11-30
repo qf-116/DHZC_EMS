@@ -116,7 +116,7 @@ export default function MesDispatchPage() {
   return (
     <>
       <PageHeader
-        title="MES程序下发记录"
+        title="MES程序下发"
         subtitle={`统计日 ${meta.demoDay || '--'} · 口径截止 ${meta.lastSampleAt || '--'}`}
       />
       <DegradedBanner meta={meta} />

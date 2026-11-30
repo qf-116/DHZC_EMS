@@ -410,15 +410,47 @@ export default function RuleFormBody({
           </Space>
           {form.silenceConfig.enabled && (
             <>
-              {form.silenceConfig.windows.map((w, idx) => (
-                <Space key={idx} wrap>
-                  <span>静默 {idx + 1}</span>
-                  <Input style={{ width: 110 }} value={w.start} disabled={disabled} placeholder="22:00" onChange={(e) => { const windows = [...form.silenceConfig.windows]; windows[idx] = { ...w, start: e.target.value }; patch({ silenceConfig: { ...form.silenceConfig, windows } }); }} />
-                  <span>~</span>
-                  <Input style={{ width: 110 }} value={w.end} disabled={disabled} placeholder="07:00" onChange={(e) => { const windows = [...form.silenceConfig.windows]; windows[idx] = { ...w, end: e.target.value }; patch({ silenceConfig: { ...form.silenceConfig, windows } }); }} />
-                  <a style={{ color: '#d64545' }} onClick={() => patch({ silenceConfig: { ...form.silenceConfig, windows: form.silenceConfig.windows.filter((_, i) => i !== idx) } })}>删除</a>
-                </Space>
-              ))}
+              {form.silenceConfig.windows.map((w, idx) => {
+                const daysMode = w.daysMode || (!w.days || w.days.length === 0 ? 'every' : 'custom');
+                const setWindow = (patched) => { const windows = [...form.silenceConfig.windows]; windows[idx] = { ...w, ...patched }; patch({ silenceConfig: { ...form.silenceConfig, windows } }); };
+                return (
+                  <Space key={idx} wrap>
+                    <span>静默 {idx + 1}</span>
+                    <Input style={{ width: 100 }} value={w.start} disabled={disabled} placeholder="22:00" onChange={(e) => setWindow({ start: e.target.value })} />
+                    <span>~</span>
+                    <Input style={{ width: 100 }} value={w.end} disabled={disabled} placeholder="07:00" onChange={(e) => setWindow({ end: e.target.value })} />
+                    <span>生效日</span>
+                    <Select
+                      value={daysMode}
+                      disabled={disabled}
+                      style={{ width: 100 }}
+                      onChange={(v) => setWindow(v === 'every' ? { days: null, daysMode: 'every' }
+                        : v === 'weekday' ? { days: [1, 2, 3, 4, 5], daysMode: 'weekday' }
+                        : v === 'weekend' ? { days: [6, 7], daysMode: 'weekend' }
+                        : { days: (w.days || []).length ? w.days : [1], daysMode: 'custom' })}
+                      options={[
+                        { value: 'every', label: '每天' },
+                        { value: 'weekday', label: '工作日' },
+                        { value: 'weekend', label: '周末' },
+                        { value: 'custom', label: '按星期' },
+                      ]}
+                    />
+                    {daysMode === 'custom' && (
+                      <Select
+                        mode="multiple"
+                        value={w.days || []}
+                        disabled={disabled}
+                        style={{ minWidth: 190 }}
+                        maxTagCount="responsive"
+                        placeholder="选择生效星期"
+                        onChange={(v) => setWindow({ days: [...v].sort((a, b) => a - b) })}
+                        options={['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((label, i) => ({ value: i + 1, label }))}
+                      />
+                    )}
+                    <a style={{ color: '#d64545' }} onClick={() => patch({ silenceConfig: { ...form.silenceConfig, windows: form.silenceConfig.windows.filter((_, i) => i !== idx) } })}>删除</a>
+                  </Space>
+                );
+              })}
               <Button type="dashed" block disabled={disabled} onClick={() => patch({ silenceConfig: { ...form.silenceConfig, windows: [...form.silenceConfig.windows, { start: '22:00', end: '07:00' }] } })}>+ 添加静默时段</Button>
             </>
           )}

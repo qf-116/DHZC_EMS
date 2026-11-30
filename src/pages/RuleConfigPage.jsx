@@ -8,7 +8,7 @@ import { useDemoState, useDemoActions } from '../state/DemoStore.jsx';
 import {
   resolveRuleTargets, createEmptyRuleForm, ruleToForm, formToRule, switchRuleFormType,
   validateRuleDraft, ruleProductOf, nextRuleCode,
-  LEGACY_BUSINESS_RULE_TYPES, RULE_TYPE_COLOR,
+  LEGACY_BUSINESS_RULE_TYPES, RULE_TYPE_COLOR, silenceDaysText,
 } from '../domain/alarmRule.js';
 import RuleFormBody from '../components/RuleFormBody.jsx';
 import RuleNewWizard from '../components/RuleNewWizard.jsx';
@@ -435,7 +435,7 @@ export default function RuleConfigPage() {
             ]} />
             {detailRule.silenceConfig?.enabled && (
               <div style={hint}>
-                静默时段：{(detailRule.silenceConfig.windows || []).map((w) => `${w.start} ~ ${w.end}`).join('、') || '--'}
+                静默时段：{(detailRule.silenceConfig.windows || []).map((w) => `${silenceDaysText(w.days)} ${w.start} ~ ${w.end}`).join('；') || '--'}
               </div>
             )}
             <div style={hint}>

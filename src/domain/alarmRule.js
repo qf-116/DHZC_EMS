@@ -527,6 +527,16 @@ export function recoveryTextOf(recoveryConfig, triggerConfig) {
   return '自动恢复';
 }
 
+// 静默时段生效日文案（days: 1~7 星期数组，空/缺省 = 每天）；2026-11-30 新增（需求方要求考虑周末）
+export function silenceDaysText(days) {
+  if (!days || !Array.isArray(days) || days.length === 0) return '每天';
+  const sorted = [...days].sort((a, b) => a - b);
+  if (sorted.join(',') === '1,2,3,4,5') return '工作日';
+  if (sorted.join(',') === '6,7') return '周末';
+  const names = ['一', '二', '三', '四', '五', '六', '日'];
+  return `周${sorted.map((d) => names[d - 1] || '?').join('、')}`;
+}
+
 // ---------- legacy adapter（M0 契约 5/7） ----------
 // 解析旧规则的 condition/recoverCondition 展示文本；程序/备件等业务规则不解析、不映射。
 export function parseLegacyCondition(rule) {
@@ -938,6 +948,12 @@ export function validateRuleDraft(rule, ctx = {}) {
     const silence = rule2?.silenceConfig;
     if (silence?.enabled && (silence.windows || []).length === 0) {
       warns.push('已启用规则级静默但未配置静默时段，静默不会生效');
+    }
+    // 生效日校验：days 为 1~7 星期数组（缺省 = 每天）；配置不合法时阻断保存
+    if (silence?.enabled) {
+      const badDays = (silence.windows || []).some((w) => w.days != null
+        && (!Array.isArray(w.days) || w.days.length === 0 || w.days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)));
+      if (badDays) errs.push('静默时段「生效日」不合法：按星期选择时至少勾选一天（周一~周日）');
     }
   }
 

@@ -80,7 +80,6 @@ import RunTimeReportPage from './pages/RunTimeReportPage.jsx';
 import ProductionReportPage from './pages/ProductionReportPage.jsx';
 import AlarmReportPage from './pages/AlarmReportPage.jsx';
 import QualityReportPage from './pages/QualityReportPage.jsx';
-import ProgramCompareReportPage from './pages/ProgramCompareReportPage.jsx';
 import RepairReportPage from './pages/RepairReportPage.jsx';
 import SparePartReportPage from './pages/SparePartReportPage.jsx';
 import MttrMtbfReportPage from './pages/MttrMtbfReportPage.jsx';
@@ -178,7 +177,6 @@ const menus = [
     { key: '/report/mttr', icon: <FileBarChart size={14} />, label: 'MTTR / MTBF 分析' },
     { key: '/report/comprehensive', icon: <FileBarChart size={14} />, label: '综合运行分析' },
     { key: '/report/alarm', icon: <FileBarChart size={14} />, label: '报警统计' },
-    { key: '/report/program', icon: <FileBarChart size={14} />, label: '程序比对统计' },
     { key: '/report/repair', icon: <FileBarChart size={14} />, label: '维修统计' },
     { key: '/report/sparepart', icon: <FileBarChart size={14} />, label: '备件管理统计' },
     { key: '/report/inspection', icon: <FileBarChart size={14} />, label: '点检执行统计' },
@@ -408,7 +406,8 @@ export default function App() {
                   <Route path="/report/alarm" element={<AlarmReportPage />} />
                   {/* 2026-10-27 范围调整：数据质量统计报表下线，旧路由重定向 */}
                   <Route path="/report/quality" element={<Navigate to="/report/comprehensive" replace />} />
-                  <Route path="/report/program" element={<ProgramCompareReportPage />} />
+                  {/* 2026-11-30 程序比对统计报表下线：比对异常统一走报警统计（规则类型筛「程序比对」），旧路由重定向 */}
+                  <Route path="/report/program" element={<Navigate to="/report/alarm" replace />} />
                   {/* 点检/巡检/保养执行统计（演示模块报表） */}
                   <Route path="/report/inspection" element={<InspectionReportPage />} />
                   <Route path="/report/patrol" element={<PatrolReportPage />} />

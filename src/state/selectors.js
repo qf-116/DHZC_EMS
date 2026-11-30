@@ -473,11 +473,6 @@ export function selectIngestionTasks(state, deviceId = null) {
     .filter(t => !deviceId || t.deviceId === deviceId);
 }
 
-export function selectProgramCompare(state, deviceId = null) {
-  return Object.values(state.entities.programCompareById)
-    .filter(p => !deviceId || p.deviceId === deviceId);
-}
-
 // MES 程序下发记录（2026-11-30 新增，只读）：按下发时间倒序
 export function selectMesDispatch(state, deviceId = null) {
   return Object.values(state.entities.mesDispatchById || {})

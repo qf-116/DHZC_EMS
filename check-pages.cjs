@@ -38,7 +38,8 @@ const routes = [
   '/oee-realtime', '/oee-history', '/oee-history/detail/DEV-001', '/oee-speed-config', '/planned-downtime', '/screen/device',
   '/alarm-center', '/alarm-rules',
   '/report/runtime', '/report/status', '/report/production', '/report/mttr', '/report/comprehensive',
-  '/report/alarm', '/report/program',
+  '/report/alarm',
+  // 2026-11-30 程序比对统计报表下线（旧路由重定向报警统计，目标已在清单中）
   '/report/inspection', '/report/patrol', '/report/maintenance', '/report/repair', '/report/sparepart',
 ];
 

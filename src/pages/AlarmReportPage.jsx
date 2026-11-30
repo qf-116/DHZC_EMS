@@ -42,9 +42,10 @@ export default function AlarmReportPage() {
   const actions = useDemoActions();
   const meta = state.meta;
 
-  // UI 层筛选：设备 / 级别 / 统计日期范围（限制参与聚合的事件范围）
+  // UI 层筛选：设备 / 级别 / 规则类型 / 统计日期范围（限制参与聚合的事件范围）
   const [device, setDevice] = useState('all');
   const [severity, setSeverity] = useState('all');
+  const [ruleType, setRuleType] = useState('all');
   const [range, setRange] = useState(null);
 
   // 日期范围过滤助手（按前 10 位日期字符串比较）
@@ -56,6 +57,12 @@ export default function AlarmReportPage() {
   };
 
   const alarms = useMemo(() => Object.values(state.entities.alarmEventsById), [state]);
+  // 事件 → 触发规则类型（规则被删除的历史事件按 '--' 归类）
+  const ruleTypeOf = (a) => state.entities.alarmRulesById[a.rule]?.type || '--';
+  const ruleTypeOptions = useMemo(() => {
+    const set = new Set(alarms.map(ruleTypeOf).filter(t => t !== '--'));
+    return ['阈值', '状态', '质量', '组合', '程序比对', '备件'].filter(t => set.has(t));
+  }, [alarms, state.entities.alarmRulesById]);
   const deviceOptions = useMemo(() => {
     const names = [...new Set(alarms.map(a => a.deviceName).filter(Boolean))];
     return names.map(n => ({ value: n, label: n }));
@@ -67,9 +74,10 @@ export default function AlarmReportPage() {
       if (!inRange(meta.demoDay)) return false;
       if (device !== 'all' && a.deviceName !== device) return false;
       if (severity !== 'all' && a.severity !== severity) return false;
+      if (ruleType !== 'all' && ruleTypeOf(a) !== ruleType) return false;
       return true;
     }),
-    [alarms, device, severity, range, meta.demoDay],
+    [alarms, device, severity, ruleType, range, meta.demoDay, state.entities.alarmRulesById],
   );
 
   // 按设备聚合：各状态 / 各级别数量 + 重复抑制 / 升级 / 平均确认时长 / 平均关闭时长 / SLA 超时
@@ -82,6 +90,7 @@ export default function AlarmReportPage() {
           deviceName: a.deviceName, deviceId: a.deviceId, total: 0,
           status: Object.fromEntries(STATUS_KEYS.map(k => [k, 0])),
           severity: Object.fromEntries(SEVERITY_KEYS.map(k => [k, 0])),
+          typeCounts: {},
           repeat: 0, escalation: 0, ackSamples: [], closeSamples: [], slaBreach: 0,
         });
       }
@@ -89,6 +98,8 @@ export default function AlarmReportPage() {
       row.total += 1;
       if (row.status[a.status] !== undefined) row.status[a.status] += 1;
       if (row.severity[a.severity] !== undefined) row.severity[a.severity] += 1;
+      const rt = ruleTypeOf(a);
+      row.typeCounts[rt] = (row.typeCounts[rt] || 0) + 1;
       row.repeat += a.repeat || 0;
       row.escalation += Number(a.escalation) || 0;
       const ackSec = toSec(a.ack);
@@ -139,12 +150,13 @@ export default function AlarmReportPage() {
   const currentFilters = {
     device: device === 'all' ? '' : device,
     severity: severity === 'all' ? '' : severity,
+    ruleType: ruleType === 'all' ? '' : ruleType,
   };
   const handleQuery = () => {
     const res = actions.runReport(THEME, currentFilters);
     res.ok ? message.success(res.message) : message.error(res.message);
   };
-  const handleReset = () => { setDevice('all'); setSeverity('all'); setRange(null); };
+  const handleReset = () => { setDevice('all'); setSeverity('all'); setRuleType('all'); setRange(null); };
   const handleExport = () => {
     const res = actions.createExportTask(THEME, currentFilters);
     res.ok ? message.success(res.message) : message.error(res.message);
@@ -166,6 +178,14 @@ export default function AlarmReportPage() {
       title: `${k}级别`, key: `sev-${k}`, width: 90, align: 'center',
       render: (_, r) => (r.severity[k] > 0 ? severityTag(k, r.severity[k]) : '--'),
     })),
+    {
+      title: <ColTitle title="规则类型分布" tip="按触发规则的类型分列计数（阈值 / 状态 / 质量 / 组合 / 程序比对 / 备件）；筛选「程序比对」即程序比对异常统计" />,
+      key: 'typeDist', width: 220,
+      render: (_, r) => {
+        const entries = Object.entries(r.typeCounts || {});
+        return entries.length ? entries.map(([t, n]) => `${t} ${n}`).join(' · ') : '--';
+      },
+    },
     { title: <ColTitle title="重复抑制" tip="同一设备同一规则存在未关闭事件时再次触发不新建事件，仅合并计数；重复占比过高提示规则需调参" />, dataIndex: 'repeat', width: 100, align: 'center', render: v => (v > 0 ? <Tag color="warning">{v}</Tag> : v) },
     { title: '升级次数', dataIndex: 'escalation', width: 100, align: 'center', render: v => (v > 0 ? <Tag color="error">{v}</Tag> : v) },
     {
@@ -215,6 +235,9 @@ export default function AlarmReportPage() {
         <FilterField label="级别">
           <Select value={severity} onChange={setSeverity} style={{ width: 120 }} options={[{ value: 'all', label: '全部级别' }, ...SEVERITY_KEYS.map(k => ({ value: k, label: k }))]} />
         </FilterField>
+        <FilterField label="规则类型">
+          <Select value={ruleType} onChange={setRuleType} style={{ width: 130 }} options={[{ value: 'all', label: '全部类型' }, ...ruleTypeOptions.map(k => ({ value: k, label: k }))]} />
+        </FilterField>
       </FilterBar>
       {rows.length === 0 ? (
         <EmptyState
@@ -230,7 +253,7 @@ export default function AlarmReportPage() {
         <Table
           rowKey="deviceName"
           size="small"
-          scroll={{ x: 1520 }}
+          scroll={{ x: 1740 }}
           dataSource={rows}
           columns={columns}
           rowClassName={(r) => (r.slaBreach > 0 ? 'row-sla-breach' : '')}

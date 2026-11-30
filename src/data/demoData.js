@@ -148,9 +148,6 @@ export const reportRows = {
     { date: '2026-09-02', device: 'CNC加工中心-02', output: 118, processed: 119, qualified: 117, unqualified: 2, passRate: '98.3%', beat: '2.6 s/件' },
     { date: '2026-09-02', device: '数控铲齿机-04', output: 86, processed: 86, qualified: 85, unqualified: 1, passRate: '98.8%', beat: '4.1 s/件' },
   ],
-  program: [
-    { date: '2026-09-02', device: '全部设备', dispatchCount: 8, compareCount: 8, same: 5, diff: 1, failed: 1, notApplicable: 1, handled: 1, pending: 1 },
-  ],
   mttr: [
     { month: '2026-09', device: 'CNC加工中心-01', failures: 2, repairTime: '2h 40m', mttr: '1h 20m', runTime: '402h 15m', mtbf: '201h 08m', availability: '99.34%', lastFault: '2026-09-01 14:22', trend: '改善' },
     { month: '2026-09', device: 'CNC加工中心-02', failures: 3, repairTime: '4h 50m', mttr: '1h 37m', runTime: '396h 30m', mtbf: '132h 10m', availability: '98.79%', lastFault: '2026-09-02 15:58', trend: '持平' },

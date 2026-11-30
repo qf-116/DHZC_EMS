@@ -16,11 +16,12 @@ import { downtimeFacts } from './downtime.js';
 import { materialPool, speedConfigs, oeeTargets, shiftCalendar, oeeInputs, oeeEligibility, oeeRecomputeLog } from './oee.js';
 import { productionReportsByDeviceId } from './productionReports.js';
 import { oeeTemplates } from './oeeTemplates.js';
-import { programCompare, programBaselines, programHandles } from './programCompare.js';
 import { mesDispatchRecords } from './mesDispatch.js';
 import { lifecycleTasks, assetChangeRecords, idleApplications, scrapApplications } from './lifecycle.js';
 
-export const STORE_VERSION = 24; // 快照结构版本：V24 新增 MES 程序下发记录实体容器（旧快照迁移时由 base 种子补齐）；V23 绑定条目新增产品属性分组（propertyGroup）
+// V25：程序比对统计报表下线，programCompareById / programBaselines / programHandlesById 容器随页面一并移除
+// （比对异常统一走报警中心「程序比对」规则，统计由报警统计页按规则类型筛选承接）
+export const STORE_VERSION = 25;
 
 export const DEMO_META = {
   mode: 'demo',
@@ -77,9 +78,6 @@ export function createDemoState() {
       oeeInputs,
       oeeEligibilityByDeviceId: oeeEligibility,
       oeeRecomputeLogById: Object.fromEntries(oeeRecomputeLog.map(r => [r.recomputeId, r])),
-      programCompareById: Object.fromEntries(programCompare.map(p => [p.recordId, p])),
-      programBaselines,
-      programHandlesById: Object.fromEntries(programHandles.map(h => [h.recordId, h])),
       mesDispatchById: Object.fromEntries(mesDispatchRecords.map(m => [m.dispatchId, m])),
       businessHistoryById: {},   // 动作产生的业务履历（selectBusinessHistory 消费）
       idempotencyByKey: {},      // 已处理动作的幂等登记（重复请求返回同一结果）

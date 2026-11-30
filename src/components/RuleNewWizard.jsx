@@ -75,7 +75,6 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
       const next = switchRuleFormType(f, t);
       if (t === 'state') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'state', normalValues: [] } };
       if (t === 'quality') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'quality', requiredQualityCode: 'GOOD' } };
-      if (t === 'program') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'program' } };
       if (t === 'combo') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'state', normalValues: [] } };
       return next;
     });
@@ -509,23 +508,11 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
             {submitAttempted && paramValidation.warnings.length > 0 && (
               <Alert type="warning" showIcon message={<>提示：<br />{paramValidation.warnings.map((e, i) => <div key={i}>· {e}</div>)}</>} />
             )}
-            {ruleType === 'program' ? (
-              <Alert
-                type="info"
-                showIcon
-                message="程序比对规则由比对引擎自动判定"
-                description={(
-                  <div style={{ fontSize: 13, lineHeight: 2 }}>
-                    触发条件（固定）：实际参数 ≠ NC 基线且超容差——阈值取自「程序 | 版本」基线
-                    （NC 程序经 MES 下发后自动解析，见 NC参数映射配置与 MES程序下发记录），无需人工配置触发参数。
-                    <br />
-                    恢复口径（固定）：人工处置关闭——现场按基线恢复参数后关闭。
-                    <br />
-                    本页只需确认报警等级与下方通知 / 治理参数；比对异常经此规则进入报警中心闭环。
-                  </div>
-                )}
-              />
-            ) : (
+            {ruleType === 'program' && (
+              <div style={{ fontSize: 12, color: '#8a97a3' }}>
+                程序比对规则：基准值取自「程序 | 版本」NC 基线（自动解析），此处配置容差与恢复方式；比对异常经此规则进入报警中心闭环。
+              </div>
+            )}
             <RuleFormBody
               form={form}
               patch={patch}
@@ -549,7 +536,6 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
               showTarget={false}
               showTypeSelect={false}
             />
-            )}
           </Space>
         )}
       </div>

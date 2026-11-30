@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, Space, Select, InputNumber, Switch, Cascader, Radio, Input, Button } from 'antd';
 
-const RULE_TYPE_LABEL = { threshold: '阈值规则', state: '状态规则', quality: '质量规则', combo: '组合规则' };
+const RULE_TYPE_LABEL = { threshold: '阈值规则', state: '状态规则', quality: '质量规则', combo: '组合规则', program: '程序比对规则' };
 
 // 报警规则表单主体（新增向导第 2 步 / 编辑弹窗共用）
 // 受控表单：所有字段变化经 patch/patchTrigger 等回调写入外部 form 状态，组件本身不持有业务状态。
@@ -41,6 +41,7 @@ export default function RuleFormBody({
               { value: 'state', label: '状态' },
               { value: 'quality', label: '质量' },
               { value: 'combo', label: '组合' },
+              { value: 'program', label: '程序比对' },
             ]}
           />
           <Select
@@ -200,6 +201,24 @@ export default function RuleFormBody({
               </Space>
             </>
           )}
+          {form.type === 'program' && (
+            <>
+              <div style={{ fontSize: 12, color: '#5d6b78', lineHeight: 1.7 }}>
+                基准值取自「程序 | 版本」NC 基线（MES 下发后由比对引擎自动解析，见 NC参数映射配置 / MES程序下发记录），无需录入阈值；
+                本处配置偏离基准的判定范围与防抖时长。逐参数共用同一容差（进给倍率 / 主轴倍率 / 实际转速 / 实际进给）。
+              </div>
+              <Space wrap>
+                <span>实际参数偏离基准超过 ±</span>
+                <InputNumber value={form.triggerConfig.tolerancePercent} disabled={disabled} min={0.1} max={100} step={0.5} onChange={(v) => patchTrigger({ tolerancePercent: v ?? 3 })} />
+                <span>% 判为超差</span>
+              </Space>
+              <Space wrap>
+                <span>持续</span>
+                <InputNumber value={form.triggerConfig.durationSec} disabled={disabled} min={0} onChange={(v) => patchTrigger({ durationSec: v ?? 0 })} />
+                <span>秒 才触发（防抖；0 = 单点超差立即触发）</span>
+              </Space>
+            </>
+          )}
           {form.type === 'combo' && (
             <>
               <Space wrap>
@@ -261,8 +280,35 @@ export default function RuleFormBody({
         <Space direction="vertical" style={{ width: '100%' }} size={8}>
           <Space wrap>
             <span>恢复方式</span>
-            <Select value="auto" disabled style={{ width: 190 }} options={[{ value: 'auto', label: '自动恢复（满足条件）' }, { value: 'business', label: '恢复后业务闭环（随维修验收）' }, { value: 'manual', label: '人工处置关闭' }]} />
+            {form.type === 'program' ? (
+              <Select
+                value={form.recoveryConfig.closeMode || 'manual'}
+                disabled={disabled}
+                style={{ width: 260 }}
+                onChange={(v) => patch({ recoveryConfig: { ...form.recoveryConfig, mode: v, closeMode: v } })}
+                options={[{ value: 'auto', label: '自动恢复（回到容差内）' }, { value: 'manual', label: '人工处置关闭' }]}
+              />
+            ) : (
+              <Select value="auto" disabled style={{ width: 190 }} options={[{ value: 'auto', label: '自动恢复（满足条件）' }, { value: 'business', label: '恢复后业务闭环（随维修验收）' }, { value: 'manual', label: '人工处置关闭' }]} />
+            )}
           </Space>
+          {form.type === 'program' && form.recoveryConfig.closeMode !== 'manual' && (
+            <Space wrap>
+              <span>回到容差内持续</span>
+              <InputNumber
+                value={form.recoveryConfig.condition?.backInRangeSec ?? 60}
+                disabled={disabled}
+                min={1}
+                onChange={(v) => patchRecoveryCondition({ backInRangeSec: v ?? 60 })}
+              />
+              <span>秒后自动恢复</span>
+            </Space>
+          )}
+          {form.type === 'program' && form.recoveryConfig.closeMode === 'manual' && (
+            <div style={{ fontSize: 12, color: '#5d6b78' }}>
+              比对恢复一致后仍需人工在报警中心处置关闭（关闭前置校验照常生效）。
+            </div>
+          )}
           {form.type === 'threshold' && ['rangeOut', 'rangeIn'].includes(form.triggerConfig.mode) && (
             <Space wrap>
               <span>恢复区间 = [下限 +</span>

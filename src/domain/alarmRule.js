@@ -7,7 +7,9 @@
 // ============================================================
 
 // 旧种子中的业务事件类规则：不映射为结构化规则，编辑入口只读
-export const LEGACY_BUSINESS_RULE_TYPES = ['程序比对', '程序', '备件', '点检', '保养', '维修'];
+// 程序比对规则（2026-11-30）为结构化可配置类型：容差 / 持续时间 / 恢复方式均可人工配置，
+// 仅阈值基准取自 NC 基线；不再归入 legacyOnly 旧业务规则
+export const LEGACY_BUSINESS_RULE_TYPES = ['备件', '点检', '保养', '维修'];
 // 旧种子「程序」统一改称「程序比对」（2026-11-30：MES 程序比对口径，见 docs §10.6）
 export const RULE_TYPE_RENAME = { '程序': '程序比对' };
 // 规则类型展示色（报警规则配置列表 / 报警中心列表共用）
@@ -95,9 +97,10 @@ export function createEmptyTriggerConfig(type = 'threshold') {
   if (type === 'combo') {
     return { type: 'combo', operator: 'AND', windowSec: 300, conditions: [] };
   }
-  // 程序比对规则：触发/恢复条件由比对引擎定义，阈值取自「程序|版本」NC 基线，无需人工配置参数
+  // 程序比对规则：阈值基准取自「程序|版本」NC 基线（MES 下发自动解析），
+  // 容差（偏离基准范围）与持续时间人工配置
   if (type === 'program') {
-    return { type: 'program', durationSec: 0 };
+    return { type: 'program', tolerancePercent: 3, durationSec: 20 };
   }
   return {
     type: 'threshold',
@@ -122,7 +125,13 @@ export function createEmptyRuleForm(type = 'threshold') {
     advice: '',
     target: { deviceId: null, sourceId: null, metricCode: null },
     triggerConfig: createEmptyTriggerConfig(type),
-    recoveryConfig: {
+    recoveryConfig: type === 'program' ? {
+      mode: 'auto',
+      closeMode: 'manual', // 程序比对默认人工处置关闭（现场按基线恢复参数）；可切自动恢复
+      condition: { type: 'program', backInRangeSec: 60 },
+      stabilize: { durationSec: 60, qualityRequired: 'GOOD', invalidDataPolicy: 'hold', rebreachPolicy: 'resetTimer' },
+      notifyOnRecover: true,
+    } : {
       mode: 'auto',
       closeMode: 'auto',
       condition: {
@@ -166,7 +175,7 @@ export function switchRuleFormType(form, type) {
 export function ruleToForm(rule) {
   const base = createEmptyRuleForm();
   if (!rule) return base;
-  const typeKey = ({ 阈值: 'threshold', 状态: 'state', 质量: 'quality', 组合: 'combo' })[rule.type] || 'threshold';
+  const typeKey = ({ 阈值: 'threshold', 状态: 'state', 质量: 'quality', 组合: 'combo', 程序比对: 'program' })[rule.type] || 'threshold';
   const trigger = rule.triggerConfig || parseLegacyCondition(rule) || createEmptyTriggerConfig(typeKey);
   const form = {
     ...base,
@@ -483,7 +492,9 @@ export function conditionTextOf(triggerConfig) {
     return `${triggerConfig.operator}（${items.join(' , ')}）窗口 ${triggerConfig.windowSec}s`;
   }
   if (triggerConfig.type === 'program') {
-    return '程序比对：实际参数 ≠ 基线且超容差（阈值取自「程序 | 版本」NC 基线）';
+    const tol = triggerConfig.tolerancePercent ?? 3;
+    const dur = triggerConfig.durationSec ?? 0;
+    return `程序比对：偏差 > ±${tol}% 持续 ${dur}s（基准取自「程序 | 版本」NC 基线）`;
   }
   if (triggerConfig.mode === 'upper') return `> ${triggerConfig.threshold}${u} 持续 ${dur}s`;
   if (triggerConfig.mode === 'lower') return `< ${triggerConfig.threshold}${u} 持续 ${dur}s`;
@@ -501,7 +512,11 @@ export function recoveryTextOf(recoveryConfig, triggerConfig) {
   if (type === 'state') return '状态恢复正常自动恢复';
   if (type === 'quality') return '数据质量恢复正常自动恢复';
   if (type === 'combo') return '全部子条件回到恢复状态并稳定后恢复';
-  if (type === 'program') return '人工处置关闭（现场按基线恢复参数后关闭）';
+  if (type === 'program') {
+    if (recoveryConfig.closeMode === 'manual') return '人工处置关闭（现场按基线恢复参数后关闭）';
+    const back = recoveryConfig.condition?.backInRangeSec ?? 60;
+    return `自动恢复：回到容差内持续 ${back}s`;
+  }
   if (c.type === 'range' && c.recoveryLow != null && c.recoveryHigh != null) {
     return `自动恢复：回到 ${c.recoveryLow} ~ ${c.recoveryHigh}${c.unit || ''} 持续 ${dur}s`;
   }
@@ -532,6 +547,16 @@ export function parseLegacyCondition(rule) {
       return { type: 'quality', mode: 'delay', delaySec: Number(delayM[1]), durationMin: 1, legacyParsed: true };
     }
     return { type: 'quality', mode: 'outage', durationMin: 5, legacyParsed: true };
+  }
+  if (rule.type === '程序比对') {
+    // 如「程序比对：偏差 > ±3% 持续 20s」；旧文本无数值时按默认容差 3% / 持续 20s
+    const tolM = String(rule.condition || '').match(/±\s*(\d+(?:\.\d+)?)\s*%/);
+    const durM = String(rule.condition || '').match(/持续\s*(\d+)\s*s/);
+    return {
+      type: 'program',
+      tolerancePercent: tolM ? Number(tolM[1]) : 3,
+      durationSec: durM ? Number(durM[1]) : 20,
+    };
   }
   if (rule.type !== '阈值') return null;
   const cond = String(rule.condition || '');
@@ -612,23 +637,35 @@ export function normalizeLegacyRule(rule) {
     out.legacyOnly = true;
   }
   if (out.status === '已发布' && !out.publishedVersion) out.publishedVersion = out.version || null;
-  if (!out.triggerConfig && ['阈值', '状态', '质量'].includes(out.type)) {
+  if (!out.triggerConfig && ['阈值', '状态', '质量', '程序比对'].includes(out.type)) {
     const trigger = parseLegacyCondition(out);
     if (trigger) {
       out.triggerConfig = trigger;
       if (!out.recoveryConfig) {
-        const recovery = parseLegacyRecovery(out);
-        if (recovery) {
-          if (trigger.type === 'threshold') {
-            recovery.condition.triggerValue = ['rangeOut', 'rangeIn'].includes(trigger.mode) ? null : trigger.threshold;
-            recovery.condition.direction = trigger.mode === 'lower' ? 'lower' : 'upper';
-            if (['rangeOut', 'rangeIn'].includes(trigger.mode)) {
-              recovery.condition.type = 'range';
-              recovery.condition.recoveryLow = trigger.low + (Number(recovery.condition.deadband) || 0);
-              recovery.condition.recoveryHigh = trigger.high - (Number(recovery.condition.deadband) || 0);
+        // 程序比对规则：恢复口径从旧文本推断（默认人工处置关闭；旧文本明确「自动恢复」才走自动）
+        if (trigger.type === 'program') {
+          const manual = !/自动恢复/.test(String(out.recovery || out.recoverCondition || ''));
+          out.recoveryConfig = {
+            mode: manual ? 'manual' : 'auto',
+            closeMode: manual ? 'manual' : 'auto',
+            condition: { type: 'program', backInRangeSec: 60 },
+            stabilize: { durationSec: 60, qualityRequired: 'GOOD', invalidDataPolicy: 'hold', rebreachPolicy: 'resetTimer' },
+            notifyOnRecover: true,
+          };
+        } else {
+          const recovery = parseLegacyRecovery(out);
+          if (recovery) {
+            if (trigger.type === 'threshold') {
+              recovery.condition.triggerValue = ['rangeOut', 'rangeIn'].includes(trigger.mode) ? null : trigger.threshold;
+              recovery.condition.direction = trigger.mode === 'lower' ? 'lower' : 'upper';
+              if (['rangeOut', 'rangeIn'].includes(trigger.mode)) {
+                recovery.condition.type = 'range';
+                recovery.condition.recoveryLow = trigger.low + (Number(recovery.condition.deadband) || 0);
+                recovery.condition.recoveryHigh = trigger.high - (Number(recovery.condition.deadband) || 0);
+              }
             }
+            out.recoveryConfig = recovery;
           }
-          out.recoveryConfig = recovery;
         }
       }
     }
@@ -781,10 +818,21 @@ export function validateRuleDraft(rule, ctx = {}) {
     return { errors, warnings };
   }
 
-  // 程序比对规则（2026-11-30）：无指标目标（needMetric=false），触发/恢复条件由比对引擎固定，
-  // 阈值来自「程序 | 版本」NC 基线，人工只配置治理参数与通知
+  // 程序比对规则（2026-11-30）：无指标目标（needMetric=false），阈值基准取自「程序 | 版本」NC 基线；
+  // 容差 / 持续时间 / 恢复方式人工配置
   if (trigger.type === 'program') {
     validateTarget(rule?.target, { needMetric: false, label: '程序比对' });
+    const tol = Number(trigger.tolerancePercent);
+    if (trigger.tolerancePercent == null || Number.isNaN(tol) || tol <= 0 || tol > 100) {
+      errors.push('容差必须为 0 ~ 100 之间的数值（偏离基准百分比）');
+    }
+    const dur = Number(trigger.durationSec ?? 0);
+    if (Number.isNaN(dur) || dur < 0) errors.push('触发持续时间不能为负数');
+    if (dur === 0) warnings.push('持续时间为 0 将单点超差立即触发，建议 ≥ 10 秒防抖');
+    if (rule?.recoveryConfig?.closeMode !== 'manual') {
+      const back = Number(rule?.recoveryConfig?.condition?.backInRangeSec);
+      if (Number.isNaN(back) || back <= 0) errors.push('自动恢复必须配置回到容差内的稳定时长（秒）');
+    }
     validateNotification(rule, errors);
     validateGovernance(rule, warnings, errors);
     warnDuplicate(rule, '程序比对', rule?.target, ctx, warnings);

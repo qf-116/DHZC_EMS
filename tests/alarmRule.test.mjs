@@ -57,9 +57,13 @@ test('parseLegacyRecovery：回差与恢复值解析', () => {
   assert.equal(r.condition.deadband, 5);
   assert.equal(r.stabilize.durationSec, 30);
 });
-test('normalizeLegacyRule：业务类标记 legacyOnly；阈值类补结构化字段', () => {
+test('normalizeLegacyRule：程序比对补结构化字段（可配置容差）；阈值类补结构化字段', () => {
   const biz = normalizeLegacyRule({ code: 'R-COMPARE-001', type: '程序', status: '已发布', version: 'V2' });
-  assert.equal(biz.legacyOnly, true);
+  assert.equal(biz.type, '程序比对');
+  assert.equal(biz.legacyOnly, undefined);
+  assert.equal(biz.triggerConfig.type, 'program');
+  assert.equal(biz.triggerConfig.tolerancePercent, 3);
+  assert.equal(biz.recoveryConfig.closeMode, 'manual');
   assert.equal(biz.publishedVersion, 'V2');
   const th = normalizeLegacyRule({ code: 'R-TEMP-001', type: '阈值', status: '已发布', version: 'V3', condition: '> 80℃ 持续 60s', recoverCondition: '< 75℃（回差 5℃）持续 30s' });
   assert.equal(th.triggerConfig.mode, 'upper');
@@ -697,9 +701,9 @@ test('applyBatchEditPatch：区间规则应用上下限与独立回差；留空�
   assert.equal(r2.next.triggerConfig.low, 0.6, '未涉及字段不动');
   assert.equal(r2.next.severity, '提示');
 });
-test('applyBatchEditPatch：旧业务规则 / 已停用规则跳过并说明', () => {
+test('applyBatchEditPatch：程序比对 / 已停用规则跳过并说明', () => {
   const biz = normalizeLegacyRule({ code: 'R-COMPARE-001', type: '程序', status: '已发布' });
-  assert.ok(applyBatchEditPatch(biz, { severity: '紧急' }).error.includes('不支持'));
+  assert.ok(applyBatchEditPatch(biz, { severity: '紧急' }).error.includes('仅数值阈值规则'));
   const stopped = { code: 'R-S', type: '阈值', status: '已停用', triggerConfig: { type: 'threshold', mode: 'upper', threshold: 1 } };
   assert.ok(applyBatchEditPatch(stopped, { severity: '紧急' }).error.includes('已停用'));
 });

@@ -16,7 +16,8 @@ import { metrics } from '../data/demo/metrics.js';
 // 配置交互为页面内演示编辑（同基础配置页口径），不写入快照。
 
 const FAMILY_OPTIONS = ['三菱', '西门子', '发那科', '广数', '其他'];
-const CALIBER_OPTIONS = ['实际值', '指令值', '推算（指令×倍率）', '双比对（指令查改程序 + 实际查超差）'];
+// 取值口径已统一为「实际值」（2026-11-30 需求方确认：采集均为模块实际数值），不再提供选择
+const FIXED_CALIBER = '实际值';
 
 const statusTag = (v) => (
   <Tag color={v === '已映射' ? 'success' : 'warning'}>{v || '--'}</Tag>
@@ -49,14 +50,14 @@ export default function NcMappingPage() {
     return true;
   }), [rows, family, qStatus, kw]);
 
-  const openEdit = (r) => setEditing({ id: r.id, metricCode: r.metricCode !== '--' ? r.metricCode : undefined, caliber: r.caliber !== '--' ? r.caliber : undefined, note: r.note === '--' ? '' : r.note, slot: r.slot, family: r.family });
+  const openEdit = (r) => setEditing({ id: r.id, metricCode: r.metricCode !== '--' ? r.metricCode : undefined, note: r.note === '--' ? '' : r.note, slot: r.slot, family: r.family });
   const handleSave = () => {
     setSaving(true);
     setTimeout(() => {
       setRows((prev) => prev.map((r) => {
         if (r.id !== editing.id) return r;
         const code = editing.metricCode || '--';
-        const caliber = code === '--' ? '--' : (editing.caliber || '实际值');
+        const caliber = code === '--' ? '--' : FIXED_CALIBER;
         return {
           ...r,
           metricCode: code,
@@ -150,17 +151,6 @@ export default function NcMappingPage() {
               value={editing?.metricCode}
               onChange={(v) => setEditing(e => ({ ...e, metricCode: v || undefined }))}
               options={metricOptions}
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontSize: 13 }}>取值口径（决定实测比对 / 推算比对 / 双比对）</div>
-            <Select
-              style={{ width: '100%' }} allowClear
-              placeholder="默认 实际值"
-              value={editing?.caliber}
-              onChange={(v) => setEditing(e => ({ ...e, caliber: v || undefined }))}
-              options={CALIBER_OPTIONS.map(v => ({ value: v, label: v }))}
-              disabled={!editing?.metricCode}
             />
           </div>
           <div>

@@ -22,7 +22,8 @@ const resultTag = (v) => {
 };
 
 // 程序比对统计报表：由 programCompareById（程序比对记录）按设备聚合。
-// 口径：未处理数 = 处置状态为「待确认」或「处理中」的记录；未处理数 > 0 的设备提示跳转 /program-compare 处置。
+// 口径：未处理数 = 处置状态为「待确认」或「处理中」的记录；未处理数 > 0 的设备提示跳转报警中心处置
+// （2026-11-30 程序参数比对页下线，比对异常统一走报警中心 R-COMPARE-001「程序比对」规则）。
 export default function ProgramCompareReportPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ export default function ProgramCompareReportPage() {
     {
       title: '操作', width: 110,
       render: (_, r) => (r.pending > 0
-        ? <Button type="link" size="small" onClick={() => navigate('/program-compare')}>去处理（{r.pending}）</Button>
+        ? <Button type="link" size="small" onClick={() => navigate('/alarm-center')}>去处理（{r.pending}）</Button>
         : '--'),
     },
   ];
@@ -175,7 +176,7 @@ export default function ProgramCompareReportPage() {
           showIcon
           style={{ marginTop: 12 }}
           message={`存在 ${totals.pending} 条未处理的比对记录`}
-          action={<Button size="small" type="primary" onClick={() => navigate('/program-compare')}>前往程序比对</Button>}
+          action={<Button size="small" type="primary" onClick={() => navigate('/alarm-center')}>前往报警中心</Button>}
         />
       )}
       {exportTasks.length > 0 && (

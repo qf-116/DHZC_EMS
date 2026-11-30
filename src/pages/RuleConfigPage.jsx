@@ -8,7 +8,7 @@ import { useDemoState, useDemoActions } from '../state/DemoStore.jsx';
 import {
   resolveRuleTargets, createEmptyRuleForm, ruleToForm, formToRule, switchRuleFormType,
   validateRuleDraft, ruleProductOf, nextRuleCode,
-  LEGACY_BUSINESS_RULE_TYPES,
+  LEGACY_BUSINESS_RULE_TYPES, RULE_TYPE_COLOR,
 } from '../domain/alarmRule.js';
 import RuleFormBody from '../components/RuleFormBody.jsx';
 import RuleNewWizard from '../components/RuleNewWizard.jsx';
@@ -275,7 +275,7 @@ export default function RuleConfigPage() {
         </FilterField>
         <FilterField label="类型">
           <Select style={{ width: 110 }} placeholder="请选择" allowClear value={qType} onChange={setQType}
-            options={['阈值', '状态', '质量', '组合', '程序', '备件'].map((v) => ({ value: v, label: v }))} />
+            options={['阈值', '状态', '质量', '组合', '程序比对', '备件'].map((v) => ({ value: v, label: v }))} />
         </FilterField>
         <FilterField label="状态">
           <Select style={{ width: 110 }} placeholder="请选择" allowClear value={qStatus} onChange={setQStatus}
@@ -323,6 +323,7 @@ export default function RuleConfigPage() {
             { title: '产品', dataIndex: 'productName', width: 150 },
             { title: '规则编号', dataIndex: 'code', width: 100 },
             { title: '规则名称', dataIndex: 'name', width: 200 },
+            { title: '规则类型', dataIndex: 'type', width: 95, render: (v) => <Tag color={RULE_TYPE_COLOR[v] || 'default'}>{v || '--'}</Tag> },
             { title: '台账设备', dataIndex: 'deviceText', width: 190 },
             { title: 'IoT来源', dataIndex: 'sourceText', width: 130 },
             { title: '指标', dataIndex: 'metricText', width: 170 },
@@ -339,7 +340,7 @@ export default function RuleConfigPage() {
               </div>
             ) },
           ]}
-          scroll={{ x: 1640 }}
+          scroll={{ x: 1740 }}
         />
       </Card>
 
@@ -426,7 +427,7 @@ export default function RuleConfigPage() {
               { key: 'd', label: '台账设备', children: detailRule.deviceText },
               { key: 'io', label: 'IoT来源', children: detailRule.sourceText },
               { key: 'm', label: '指标', children: detailRule.metricText },
-              { key: 't', label: '类型', children: detailRule.type },
+              { key: 't', label: '规则类型', children: <Tag color={RULE_TYPE_COLOR[detailRule.type] || 'default'}>{detailRule.type || '--'}</Tag> },
               { key: 'c', label: '触发条件', children: detailRule.condition || '--', span: 2 },
               { key: 'r', label: '恢复条件', children: detailRule.recovery || '--', span: 2 },
               { key: 'sup', label: '重复抑制', children: detailRule.suppress || '--', span: 2 },

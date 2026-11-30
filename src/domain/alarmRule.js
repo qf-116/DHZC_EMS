@@ -7,7 +7,11 @@
 // ============================================================
 
 // 旧种子中的业务事件类规则：不映射为结构化规则，编辑入口只读
-export const LEGACY_BUSINESS_RULE_TYPES = ['程序', '备件', '点检', '保养', '维修'];
+export const LEGACY_BUSINESS_RULE_TYPES = ['程序比对', '程序', '备件', '点检', '保养', '维修'];
+// 旧种子「程序」统一改称「程序比对」（2026-11-30：MES 程序比对口径，见 docs §10.6）
+export const RULE_TYPE_RENAME = { '程序': '程序比对' };
+// 规则类型展示色（报警规则配置列表 / 报警中心列表共用）
+export const RULE_TYPE_COLOR = { 阈值: 'blue', 状态: 'purple', 质量: 'orange', 组合: 'cyan', 程序比对: 'geekblue', 备件: 'default' };
 export const RULE_TYPE_LABEL = { threshold: '阈值', state: '状态', quality: '质量', combo: '组合' };
 export const TRIGGER_MODES = ['upper', 'lower', 'rangeOut', 'rangeIn'];
 export const NUMERIC_TRIGGER_MODES = ['upper', 'lower', 'rangeOut', 'rangeIn'];
@@ -594,6 +598,8 @@ export function parseLegacyRecovery(rule) {
 export function normalizeLegacyRule(rule) {
   if (!rule || typeof rule !== 'object') return rule;
   const out = { ...rule };
+  // 旧类型名归一：程序 → 程序比对（2026-11-30）
+  if (RULE_TYPE_RENAME[out.type]) out.type = RULE_TYPE_RENAME[out.type];
   if (LEGACY_BUSINESS_RULE_TYPES.includes(out.type)) {
     out.legacyOnly = true;
   }

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Layout, Menu, Badge, Button, Modal, Dropdown, Space } from 'antd';
 import {
-  Activity, AlarmClock, BookOpen, ClipboardList, DatabaseZap, FileBarChart,
+  Activity, AlarmClock, BookOpen, ClipboardList, DatabaseZap, FileBarChart, FileDown,
   Gauge, LineChart, Settings2, Truck, CalendarClock,
   LayoutDashboard, Boxes, Wrench, Package, ClipboardCheck, ArrowRightLeft, CirclePause, Archive,
   GaugeCircle, LogOut,
@@ -17,14 +17,16 @@ import DeviceLedgerDetailPage from './pages/DeviceLedgerDetailPage.jsx';
 import DocLibraryPage from './pages/DocLibraryPage.jsx';
 import BaseTypeConfigPage from './pages/BaseTypeConfigPage.jsx';
 import BindingOverviewPage from './pages/BindingOverviewPage.jsx';
+import MesDispatchPage from './pages/MesDispatchPage.jsx';
 import AlarmCenterPage from './pages/AlarmCenterPage.jsx';
 import RuleConfigPage from './pages/RuleConfigPage.jsx';
 // V2.1：设备采集能力/指标字典/点位映射/数据质量/缺失死信/旧联网配置页面已下线，
 // 由 物联网接入配置（BindingOverviewPage）承接，旧路由做重定向。
 // 2026-10-27 标准版范围调整：平台指标清单 / 报警规则版本 / 通知策略配置 / 数据质量统计报表 下线，
 // 旧路由重定向；页面文件保留备用（同生命周期工作台口径），恢复时需同步还原菜单/路由/需求细则。
-import ProgramComparePage from './pages/ProgramComparePage.jsx';
-import ProgramHandleRecordPage from './pages/ProgramHandleRecordPage.jsx';
+// 2026-11-30 范围调整：程序参数比对 / 比对处理记录两页下线（比对异常统一走报警中心，
+// 见报警规则 R-COMPARE-001「MES程序参数不一致」），旧路由重定向报警中心；
+// 页面文件已删除（git 历史可回溯），恢复时需同步还原菜单/路由/需求细则。
 // 点检 / 保养 / 巡检：范围外演示模块（应需求恢复），数据为只读演示种子，完整闭环由点巡保养业务模块承接
 import InspectionItemsPage from './pages/InspectionItemsPage.jsx';
 import InspectionStandardsPage from './pages/InspectionStandardsPage.jsx';
@@ -151,8 +153,7 @@ const menus = [
   ] },
   { key: 'data', icon: <DatabaseZap size={15} />, label: '数据接入', children: [
     { key: '/binding-overview', icon: <DatabaseZap size={14} />, label: '物联网接入配置' },
-    { key: '/program-compare', icon: <BookOpen size={14} />, label: '程序参数比对' },
-    { key: '/program-handle-record', icon: <ClipboardList size={14} />, label: '比对处理记录' },
+    { key: '/mes-program-dispatch', icon: <FileDown size={14} />, label: 'MES程序下发记录' },
     // V2.1：协议/网关/点位/采集能力归 IoT 平台；旧「设备采集能力/指标字典/点位映射/接入质量/缺失死信」并入总览或重定向
   ] },
   { key: 'monitor', icon: <Gauge size={15} />, label: '运行监测', children: [
@@ -385,8 +386,10 @@ export default function App() {
                   <Route path="/binding-overview" element={<BindingOverviewPage />} />
                   <Route path="/binding-templates" element={<Navigate to="/binding-overview" replace />} />
                   <Route path="/platform-metrics" element={<Navigate to="/binding-overview" replace />} />
-                  <Route path="/program-compare" element={<ProgramComparePage />} />
-                  <Route path="/program-handle-record" element={<ProgramHandleRecordPage />} />
+                  <Route path="/mes-program-dispatch" element={<MesDispatchPage />} />
+                  {/* 2026-11-30 比对两页下线：比对异常统一走报警中心，旧路由重定向 */}
+                  <Route path="/program-compare" element={<Navigate to="/alarm-center" replace />} />
+                  <Route path="/program-handle-record" element={<Navigate to="/alarm-center" replace />} />
                   {/* 旧页面迁移重定向（按 5.4 页面迁移清单） */}
                   <Route path="/net-config" element={<Navigate to="/binding-overview" replace />} />
                   <Route path="/device-capability" element={<Navigate to="/binding-overview" replace />} />

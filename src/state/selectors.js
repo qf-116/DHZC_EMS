@@ -478,10 +478,11 @@ export function selectProgramCompare(state, deviceId = null) {
     .filter(p => !deviceId || p.deviceId === deviceId);
 }
 
-export function selectProgramHandles(state, deviceId = null) {
-  return Object.values(state.entities.programHandlesById)
-    .filter(p => !deviceId || p.deviceId === deviceId)
-    .sort((a, b) => (a.time < b.time ? 1 : -1));
+// MES 程序下发记录（2026-11-30 新增，只读）：按下发时间倒序
+export function selectMesDispatch(state, deviceId = null) {
+  return Object.values(state.entities.mesDispatchById || {})
+    .filter(m => !deviceId || m.targetDeviceId === deviceId)
+    .sort((a, b) => (a.dispatchTime < b.dispatchTime ? 1 : -1));
 }
 
 // ---------- 报表读模型 ----------

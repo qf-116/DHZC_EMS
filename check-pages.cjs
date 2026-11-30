@@ -32,7 +32,8 @@ const routes = [
   // 2026-10-27 下线页面旧路由（重定向）：平台指标清单 / 报警规则版本 / 通知策略 / 数据质量报表
   '/platform-metrics', '/alarm-rule-versions', '/notification-policy', '/report/quality',
   '/net-config', '/device-capability', '/metric-dictionary', '/point-mapping', '/data-quality', '/data-gap-dead-letter',
-  '/program-compare', '/program-handle-record',
+  '/mes-program-dispatch',
+  // 2026-11-30 比对两页下线（旧路由重定向报警中心，重定向目标 /alarm-center 已在清单中）
   '/monitor-overview', '/realtime', '/device/DEV-001', '/device/DEV-005',
   '/oee-realtime', '/oee-history', '/oee-history/detail/DEV-001', '/oee-speed-config', '/planned-downtime', '/screen/device',
   '/alarm-center', '/alarm-rules',

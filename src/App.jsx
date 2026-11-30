@@ -225,11 +225,13 @@ export default function App() {
   const openScreen = () => window.open('装备智能运营中枢大屏.html', '_blank');
 
   const handleLogin = (u) => {
-    localStorage.setItem('dms-user', JSON.stringify(u));
+    // Firefox 等浏览器在 file:// 下 localStorage 写入会抛 SecurityError；
+    // 存储失败不阻断登录：登录态降级为仅本次会话内存保存（与 persistence.js 的降级策略一致）。
+    try { localStorage.setItem('dms-user', JSON.stringify(u)); } catch { /* 存储不可用时保持内存登录态 */ }
     setUser(u);
   };
   const handleLogout = () => {
-    localStorage.removeItem('dms-user');
+    try { localStorage.removeItem('dms-user'); } catch { /* 存储不可用时忽略 */ }
     setUser(null);
   };
 

@@ -118,8 +118,12 @@ export default function NcMappingPage() {
         </FilterField>
       </FilterBar>
       <Card size="small" title={<Space size={8}><ArrowRightLeft size={14} />NC 参数槽位 ↔ 指标编码字典（{family} · 已映射 {familyStats.mapped}/{familyStats.total}）</Space>}>
-        <Space wrap style={{ marginBottom: 12 }}>
-          <span style={{ fontSize: 12, color: '#8a97a3' }}>按 CNC 系统族配置一次，全厂同族设备复用；NC 换版 / 换程序不影响本字典。倍率取面板值（NC 无此参数，默认 100%）；当前程序号取 MES 下发文件编码。</span>
+        <Space direction="vertical" size={2} style={{ marginBottom: 12 }}>
+          <span style={{ fontSize: 12, color: '#8a97a3' }}>按 CNC 系统族配置一次，全厂同族设备复用；NC 换版 / 换程序不影响本字典。本页只放 NC 程序中真实存在的参数槽位（S / F / 当前程序号）。</span>
+          <span style={{ fontSize: 12, color: '#8a97a3' }}>
+            进给倍率 / 主轴倍率不在本页：它们不是 NC 参数（NC 里没有，默认 100%），是机床面板采集值，
+            在比对中作为折算系数（期望值 = NC 基准 × 倍率）；其授权范围（如进给倍率超 120% 报警）请配置为对应倍率指标上的报警规则。
+          </span>
         </Space>
         {filtered.length === 0 ? (
           <EmptyState

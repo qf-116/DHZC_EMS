@@ -18,6 +18,7 @@ import DocLibraryPage from './pages/DocLibraryPage.jsx';
 import BaseTypeConfigPage from './pages/BaseTypeConfigPage.jsx';
 import BindingOverviewPage from './pages/BindingOverviewPage.jsx';
 import MesDispatchPage from './pages/MesDispatchPage.jsx';
+import NcMappingPage from './pages/NcMappingPage.jsx';
 import AlarmCenterPage from './pages/AlarmCenterPage.jsx';
 import RuleConfigPage from './pages/RuleConfigPage.jsx';
 // V2.1：设备采集能力/指标字典/点位映射/数据质量/缺失死信/旧联网配置页面已下线，
@@ -154,6 +155,7 @@ const menus = [
   { key: 'data', icon: <DatabaseZap size={15} />, label: '数据接入', children: [
     { key: '/binding-overview', icon: <DatabaseZap size={14} />, label: '物联网接入配置' },
     { key: '/mes-program-dispatch', icon: <FileDown size={14} />, label: 'MES程序下发记录' },
+    { key: '/nc-mapping', icon: <ArrowRightLeft size={14} />, label: 'NC参数映射配置' },
     // V2.1：协议/网关/点位/采集能力归 IoT 平台；旧「设备采集能力/指标字典/点位映射/接入质量/缺失死信」并入总览或重定向
   ] },
   { key: 'monitor', icon: <Gauge size={15} />, label: '运行监测', children: [
@@ -387,6 +389,7 @@ export default function App() {
                   <Route path="/binding-templates" element={<Navigate to="/binding-overview" replace />} />
                   <Route path="/platform-metrics" element={<Navigate to="/binding-overview" replace />} />
                   <Route path="/mes-program-dispatch" element={<MesDispatchPage />} />
+                  <Route path="/nc-mapping" element={<NcMappingPage />} />
                   {/* 2026-11-30 比对两页下线：比对异常统一走报警中心，旧路由重定向 */}
                   <Route path="/program-compare" element={<Navigate to="/alarm-center" replace />} />
                   <Route path="/program-handle-record" element={<Navigate to="/alarm-center" replace />} />

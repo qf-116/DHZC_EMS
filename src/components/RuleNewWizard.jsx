@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Steps, Space, Select, Table, Tag, Button, Alert, App, Input } from 'antd';
+import { Modal, Steps, Space, Select, Table, Tag, Button, Alert, App, Input, Checkbox } from 'antd';
 import { Plus } from 'lucide-react';
 import {
   createEmptyRuleForm, switchRuleFormType, formToRule, validateRuleDraft,
@@ -22,6 +22,7 @@ const NAME_TEMPLATES = [
   { value: '{device} {metric} 超限报警', label: '{设备} {metric} 超限报警' },
   { value: '{device}{metric}过低报警', label: '{设备}{metric}过低报警' },
   { value: '{device}质量异常报警', label: '{设备}质量异常报警' },
+  { value: '{device}程序参数不一致', label: '{设备}程序参数不一致' },
 ];
 
 const RULE_TYPES = [
@@ -29,6 +30,7 @@ const RULE_TYPES = [
   { value: 'state', label: '状态规则（状态枚举）' },
   { value: 'quality', label: '质量规则（通信健康）' },
   { value: 'combo', label: '组合规则（多子条件）' },
+  { value: 'program', label: '程序比对规则（NC 参数容差）' },
 ];
 
 const METRIC_TYPE_LABEL = { number: '数值', state: '状态' };
@@ -73,6 +75,7 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
       const next = switchRuleFormType(f, t);
       if (t === 'state') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'state', normalValues: [] } };
       if (t === 'quality') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'quality', requiredQualityCode: 'GOOD' } };
+      if (t === 'program') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'program' } };
       if (t === 'combo') next.recoveryConfig = { ...next.recoveryConfig, condition: { ...next.recoveryConfig.condition, type: 'state', normalValues: [] } };
       return next;
     });
@@ -185,6 +188,7 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
   React.useEffect(() => {
     if (ruleType === 'quality') setNameTemplate('{device}质量异常报警');
     else if (ruleType === 'combo') setNameTemplate('{device}组合条件报警');
+    else if (ruleType === 'program') setNameTemplate('{device}程序参数不一致');
     else setNameTemplate(NAME_TEMPLATES[0].value);
   }, [ruleType]);
 
@@ -206,7 +210,7 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
       qualityPolicy: form.qualityPolicy,
     };
     let targets;
-    if (ruleType === 'quality') {
+    if (ruleType === 'quality' || ruleType === 'program') {
       targets = selectedRows.map((r) => ({
         deviceId: r.deviceId,
         deviceName: r.deviceName,
@@ -281,7 +285,8 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
     if (step === 0) {
       if (!product) { message.warning('请先选择产品'); return; }
       if (selectedRows.length === 0) { message.warning('请至少勾选一台物联网设备'); return; }
-      setStep(1);
+      // 程序比对规则不依赖指标（阈值取自 NC 基线），跳过第②步
+      setStep(ruleType === 'program' ? 2 : 1);
       return;
     }
     if (step === 1) {
@@ -306,8 +311,8 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
       .filter((r) => r.result === 'creatable')
       .map((r) => {
         const base = formToRule(form);
-        const src = selectedRows.find((x) => x.deviceId === r.deviceId && (ruleType === 'quality' || x.sourceId === r.sourceId));
-        const target = ruleType === 'quality'
+        const src = selectedRows.find((x) => x.deviceId === r.deviceId && (ruleType === 'quality' || ruleType === 'program' || x.sourceId === r.sourceId));
+        const target = (ruleType === 'quality' || ruleType === 'program')
           ? { deviceId: r.deviceId, bindingId: src?.bindingId || null, bindingVersion: src?.bindingVersion || null, sourceId: null, sourceCode: null, metricCode: null }
           : {
             deviceId: r.deviceId,
@@ -413,8 +418,14 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
                   ]}
                 />
                 <div style={{ fontSize: 12, color: '#8a97a3' }}>
-                  已选 {selectedRows.length} 台物联网设备；指标在下一步选择
+                  已选 {selectedRows.length} 台物联网设备；{ruleType === 'program' ? '程序比对规则不绑定指标，下一步直接配置条件' : '指标在下一步选择'}
                 </div>
+                <Checkbox
+                  checked={ruleType === 'program'}
+                  onChange={(e) => changeRuleType(e.target.checked ? 'program' : 'threshold')}
+                >
+                  程序比对规则（不绑定指标，阈值取自「程序 | 版本」NC 基线）
+                </Checkbox>
               </>
             )}
           </Space>
@@ -477,7 +488,7 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
                 onChange={changeRuleType}
                 options={RULE_TYPES}
               />
-              <span>规则名称格式</span>
+              <span>规则名称</span>
               <Select
                 style={{ width: 260 }}
                 value={nameTemplate}
@@ -498,6 +509,23 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
             {submitAttempted && paramValidation.warnings.length > 0 && (
               <Alert type="warning" showIcon message={<>提示：<br />{paramValidation.warnings.map((e, i) => <div key={i}>· {e}</div>)}</>} />
             )}
+            {ruleType === 'program' ? (
+              <Alert
+                type="info"
+                showIcon
+                message="程序比对规则由比对引擎自动判定"
+                description={(
+                  <div style={{ fontSize: 13, lineHeight: 2 }}>
+                    触发条件（固定）：实际参数 ≠ NC 基线且超容差——阈值取自「程序 | 版本」基线
+                    （NC 程序经 MES 下发后自动解析，见 NC参数映射配置与 MES程序下发记录），无需人工配置触发参数。
+                    <br />
+                    恢复口径（固定）：人工处置关闭——现场按基线恢复参数后关闭。
+                    <br />
+                    本页只需确认报警等级与下方通知 / 治理参数；比对异常经此规则进入报警中心闭环。
+                  </div>
+                )}
+              />
+            ) : (
             <RuleFormBody
               form={form}
               patch={patch}
@@ -521,6 +549,7 @@ export default function RuleNewWizard({ open, onClose, state, actions, onDone })
               showTarget={false}
               showTypeSelect={false}
             />
+            )}
           </Space>
         )}
       </div>

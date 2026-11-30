@@ -12,7 +12,7 @@ export const LEGACY_BUSINESS_RULE_TYPES = ['程序比对', '程序', '备件', '
 export const RULE_TYPE_RENAME = { '程序': '程序比对' };
 // 规则类型展示色（报警规则配置列表 / 报警中心列表共用）
 export const RULE_TYPE_COLOR = { 阈值: 'blue', 状态: 'purple', 质量: 'orange', 组合: 'cyan', 程序比对: 'geekblue', 备件: 'default' };
-export const RULE_TYPE_LABEL = { threshold: '阈值', state: '状态', quality: '质量', combo: '组合' };
+export const RULE_TYPE_LABEL = { threshold: '阈值', state: '状态', quality: '质量', combo: '组合', program: '程序比对' };
 export const TRIGGER_MODES = ['upper', 'lower', 'rangeOut', 'rangeIn'];
 export const NUMERIC_TRIGGER_MODES = ['upper', 'lower', 'rangeOut', 'rangeIn'];
 
@@ -95,6 +95,10 @@ export function createEmptyTriggerConfig(type = 'threshold') {
   if (type === 'combo') {
     return { type: 'combo', operator: 'AND', windowSec: 300, conditions: [] };
   }
+  // 程序比对规则：触发/恢复条件由比对引擎定义，阈值取自「程序|版本」NC 基线，无需人工配置参数
+  if (type === 'program') {
+    return { type: 'program', durationSec: 0 };
+  }
   return {
     type: 'threshold',
     mode: 'upper',
@@ -154,7 +158,7 @@ export function switchRuleFormType(form, type) {
     type,
     triggerConfig: base.triggerConfig,
     recoveryConfig: type === 'threshold' ? form.recoveryConfig : base.recoveryConfig,
-    target: type === 'quality' ? { deviceId: form.target.deviceId, sourceId: form.target.sourceId, metricCode: null } : form.target,
+    target: type === 'quality' || type === 'program' ? { deviceId: form.target.deviceId, sourceId: form.target.sourceId, metricCode: null } : form.target,
   };
 }
 
@@ -478,6 +482,9 @@ export function conditionTextOf(triggerConfig) {
     const items = (triggerConfig.conditions || []).map((c) => `${c.target?.metricCode || '--'} ${c.operator}${c.value}`);
     return `${triggerConfig.operator}（${items.join(' , ')}）窗口 ${triggerConfig.windowSec}s`;
   }
+  if (triggerConfig.type === 'program') {
+    return '程序比对：实际参数 ≠ 基线且超容差（阈值取自「程序 | 版本」NC 基线）';
+  }
   if (triggerConfig.mode === 'upper') return `> ${triggerConfig.threshold}${u} 持续 ${dur}s`;
   if (triggerConfig.mode === 'lower') return `< ${triggerConfig.threshold}${u} 持续 ${dur}s`;
   if (triggerConfig.mode === 'rangeOut') return `区间外 ${triggerConfig.low} ~ ${triggerConfig.high}${u} 持续 ${dur}s`;
@@ -494,6 +501,7 @@ export function recoveryTextOf(recoveryConfig, triggerConfig) {
   if (type === 'state') return '状态恢复正常自动恢复';
   if (type === 'quality') return '数据质量恢复正常自动恢复';
   if (type === 'combo') return '全部子条件回到恢复状态并稳定后恢复';
+  if (type === 'program') return '人工处置关闭（现场按基线恢复参数后关闭）';
   if (c.type === 'range' && c.recoveryLow != null && c.recoveryHigh != null) {
     return `自动恢复：回到 ${c.recoveryLow} ~ ${c.recoveryHigh}${c.unit || ''} 持续 ${dur}s`;
   }
@@ -770,6 +778,16 @@ export function validateRuleDraft(rule, ctx = {}) {
     validateNotification(rule, errors);
     validateGovernance(rule, warnings, errors);
     warnDuplicate(rule, '质量', rule?.target, ctx, warnings);
+    return { errors, warnings };
+  }
+
+  // 程序比对规则（2026-11-30）：无指标目标（needMetric=false），触发/恢复条件由比对引擎固定，
+  // 阈值来自「程序 | 版本」NC 基线，人工只配置治理参数与通知
+  if (trigger.type === 'program') {
+    validateTarget(rule?.target, { needMetric: false, label: '程序比对' });
+    validateNotification(rule, errors);
+    validateGovernance(rule, warnings, errors);
+    warnDuplicate(rule, '程序比对', rule?.target, ctx, warnings);
     return { errors, warnings };
   }
 

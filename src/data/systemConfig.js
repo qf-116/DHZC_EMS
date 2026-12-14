@@ -167,7 +167,8 @@ export const sysPermissionTree = [
   ] },
   { title: '数据接入', key: 'group:data', children: [
     { title: '物联网接入配置', key: 'menu:binding-overview' },
-    { title: '程序参数比对', key: 'menu:program-compare' },
+    { title: '透传产品指标', key: 'menu:iot-passthrough' },
+    { title: 'MES程序下发', key: 'menu:mes-program-dispatch' },
   ] },
   { title: '运行监测', key: 'group:monitor', children: [
     { title: '监测总览', key: 'menu:monitor-overview' },

@@ -100,6 +100,9 @@ export const iotProducts = [
   },
   { product: '振动传感器 VB12', propertyGroups: ['默认属性组'], metrics: [sel('M.vib_amplitude', 'v2.0'), sel('M.bearing_temp', 'v1.0')] },
   { product: '温度传感器 TP08', propertyGroups: ['默认属性组'], metrics: [sel('M.bearing_temp', 'v1.0')] },
+  // 透传产品（2026-12-14）：平台未解析物模型，指标清单见 passthrough.js
+  { product: 'AOI 光学检测机（透传）', propertyGroups: ['默认属性组'], metrics: [] },
+  { product: 'SMT 贴片机（透传）', propertyGroups: ['默认属性组'], metrics: [] },
 ];
 
 export const sourceDevices = [
@@ -121,4 +124,7 @@ export const sourceDevices = [
   { iotDeviceId: 'iot-main-011', iotDeviceCode: 'IOT-D-10011', name: '加工-11 主控制器', kind: '主设备', product: '工业智能网关 GW200' },
   { iotDeviceId: 'iot-main-100', iotDeviceCode: 'IOT-D-10100', name: '备用主控制器（未占用）', kind: '主设备', product: '工业智能网关 GW200' },
   { iotDeviceId: 'iot-s-20100', iotDeviceCode: 'IOT-S-20100', name: '备用温度传感器（未占用）', kind: '子传感器', product: '温度传感器 TP08' },
+  // 透传产品来源设备（2026-12-14）：数据未解析为物模型，接入后指标为原始代码
+  { iotDeviceId: 'iot-pt-aoi-01', iotDeviceCode: 'IOT-PT-30001', name: 'AOI-01 透传网关', kind: '透传设备', product: 'AOI 光学检测机（透传）' },
+  { iotDeviceId: 'iot-pt-smt-01', iotDeviceCode: 'IOT-PT-30002', name: 'SMT-02 透传网关', kind: '透传设备', product: 'SMT 贴片机（透传）' },
 ];

@@ -24,6 +24,7 @@ import { useDemoState, useDemoActions } from '../state/DemoStore.jsx';
 import { selectAllDevices, selectBindingDraft } from '../state/selectors.js';
 import { validateBindingDraft } from '../domain/binding.js';
 import { normalizeMetricMeta } from '../domain/alarmRule.js';
+import { metricDisplayName, metricLabel } from '../domain/metricNaming.js';
 import {
   matchOeeTemplates, bestOeeTemplate, templateOeeConfig, oeeConfigOfBinding, oeeConfigSourceLabel,
 } from '../domain/oeeTemplate.js';
@@ -35,6 +36,11 @@ const PRODUCT_PROPERTY_GROUPS = Object.fromEntries(
   iotProducts.map((p) => [p.product, p.propertyGroups || ['默认属性组']]),
 );
 const DEFAULT_PROPERTY_GROUP = '默认属性组';
+
+// 来源产品：绑定条目自带 product（勾选时随来源设备落库），缺失时按来源设备目录回查
+const productOfItem = (state, item) => item?.product || state.entities.sourceDevicesById?.[item?.iotDeviceId]?.product || null;
+// 指标显示名称：透传产品按「产品 → 代码指标」取中文名称，未命名回退英文代码；平台指标走指标字典
+const labelOfMetric = (state, item, metricCode) => metricLabel(state.entities, metricCode, productOfItem(state, item));
 
 // OEE 报工事件候选：只有生产报工事件可作为产量 / 质量来源（报警代码等事件类指标不可映射）
 const OEE_REPORT_METRICS = new Set(['E.production_report']);
@@ -251,8 +257,9 @@ function BindingDraftModal({ deviceId: presetDeviceId, deviceName, open, onClose
   };
   const oeeSourceMeta = oeeConfigSourceLabel(oeeCfg);
   const metricLabelOf = (code) => {
-    const def = state.entities.metricsByKey[code];
-    return def ? `${def.name}（${code}）` : (code || '--');
+    // 透传产品代码指标优先取本系统维护的中文名称，其次平台指标字典，最后回退代码
+    const name = metricDisplayName(state.entities, code, primaryProduct);
+    return name && name !== code ? `${name}（${code}）` : (code || '--');
   };
   const copyCandidates = Object.values(state.entities.bindingsByDeviceId)
     .filter((b) => b.deviceId !== deviceId)
@@ -600,14 +607,11 @@ function BindingDraftModal({ deviceId: presetDeviceId, deviceName, open, onClose
                 )}
               >
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4 }}>
-                  {(item.metrics || []).map((m) => {
-                    const def = state.entities.metricsByKey[m.metricCode];
-                    return (
-                      <Checkbox key={m.metricCode} checked={!!m.monitored} onChange={() => toggleDraftMetric(item, m.metricCode)}>
-                        <span>{def?.name || m.metricCode}（{m.metricCode}）</span>
-                      </Checkbox>
-                    );
-                  })}
+                  {(item.metrics || []).map((m) => (
+                    <Checkbox key={m.metricCode} checked={!!m.monitored} onChange={() => toggleDraftMetric(item, m.metricCode)}>
+                      <span>{labelOfMetric(state, item, m.metricCode)}</span>
+                    </Checkbox>
+                  ))}
                 </div>
               </Card>
             );
@@ -948,18 +952,15 @@ function MonitorConfigModal({ deviceId, deviceName, open, onClose }) {
               )}
             >
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4 }}>
-                {(item.metrics || []).map((m) => {
-                  const def = state.entities.metricsByKey[m.metricCode];
-                  return (
-                    <Checkbox
-                      key={m.metricCode}
-                      checked={!!draftFlags[`${item.iotDeviceId}:${m.metricCode}`]}
-                      onChange={() => toggle(item, m)}
-                    >
-                      <span>{def?.name || m.metricCode}（{m.metricCode}）</span>
-                    </Checkbox>
-                  );
-                })}
+                {(item.metrics || []).map((m) => (
+                  <Checkbox
+                    key={m.metricCode}
+                    checked={!!draftFlags[`${item.iotDeviceId}:${m.metricCode}`]}
+                    onChange={() => toggle(item, m)}
+                  >
+                    <span>{labelOfMetric(state, item, m.metricCode)}</span>
+                  </Checkbox>
+                ))}
               </div>
             </Card>
           );
@@ -984,6 +985,7 @@ function BindingDetailModal({ deviceId, deviceName, open, onClose }) {
     source: `${i.iotDeviceCode} · ${sourceNameOf(i)}`,
     propertyGroup: i.propertyGroup || DEFAULT_PROPERTY_GROUP,
     metricCode: m.metricCode,
+    metricName: labelOfMetric(state, i, m.metricCode),
     monitored: m.monitored,
   })));
 
@@ -1020,7 +1022,7 @@ function BindingDetailModal({ deviceId, deviceName, open, onClose }) {
         columns={[
           { title: '物联网平台设备（标识码 · 名称）', dataIndex: 'source', width: 270 },
           { title: '产品属性分组', dataIndex: 'propertyGroup', width: 120 },
-          { title: '指标名称', width: 150, render: (_, m) => state.entities.metricsByKey[m.metricCode]?.name || m.metricCode },
+          { title: '指标名称', width: 150, render: (_, m) => m.metricName },
           { title: '指标编码', dataIndex: 'metricCode', width: 150 },
           { title: '监控状态', width: 90, render: (_, m) => (m.monitored ? <Tag color="blue">监控中</Tag> : <Tag>仅存储</Tag>) },
         ]}

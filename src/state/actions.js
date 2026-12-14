@@ -246,6 +246,16 @@ export function createDemoActions(state, dispatch) {
     // 2026-10 口径：应用模板 = 一次完成两步——① 创建绑定，接入指标按平台指标字典自动发现（全量存储）；
     // ② 监控勾选按模板预置（模板指标 monitored 标志映射到同编码指标）。
 
+    // ---------- 透传产品指标命名 ----------
+    savePassthroughNames(productId, names) {
+      const product = E.passThroughProductsById?.[productId];
+      if (!product) return fail('透传产品不存在');
+      return act('passthrough/saveNames', { productId, names }, `passthrough-names:${productId}:v${(product.revision || 0) + 1}`);
+    },
+    syncPassthroughProducts() {
+      return act('passthrough/sync', {}, `passthrough-sync:${state.meta.tick || 0}`);
+    },
+
     // ---------- 实时 ----------
     refreshRealtime() {
       act('realtime/refresh', {});

@@ -360,6 +360,55 @@ export function reducer(state, action) {
       next = addHistory(next, at, 'device', record.deviceId, '报废记录已归档', { scrapId: record.scrapId });
       return finish(next, action, true, '报废记录已归档', { scrapId: record.scrapId }, false, at);
     }
+    // ================= 透传产品指标命名 =================
+    case 'passthrough/saveNames': {
+      // 透传产品（平台未解析物模型）：代码指标随平台只读，本系统只维护中文显示名称。
+      // 允许部分命名（未命名的指标在接入侧回退显示英文代码），但同一产品内非空名称不得重复。
+      const product = E.passThroughProductsById?.[payload.productId];
+      if (!product) return reject(state, action, '透传产品不存在');
+      const submitted = Array.isArray(payload.names)
+        ? payload.names
+        : Object.entries(payload.names || {}).map(([code, name]) => ({ code, name }));
+      const nameByCode = new Map(submitted.map((n) => [String(n.code || ''), String(n.name ?? '').trim()]));
+      const fields = (product.fields || []).map((ind) => (
+        nameByCode.has(ind.code) ? { ...ind, name: nameByCode.get(ind.code) } : ind
+      ));
+      const tooLong = fields.find((ind) => (ind.name || '').length > 30);
+      if (tooLong) return reject(state, action, `中文名称不能超过 30 个字符：${tooLong.code}`);
+      const seen = new Map();
+      for (const ind of fields) {
+        const name = ind.name || '';
+        if (!name) continue;
+        if (seen.has(name)) return reject(state, action, `中文名称「${name}」重复（${seen.get(name)} / ${ind.code}），请调整后再保存`);
+        seen.set(name, ind.code);
+      }
+      const named = fields.filter((ind) => ind.name).length;
+      const updated = {
+        ...product,
+        fields,
+        revision: (product.revision || 1) + 1,
+        syncTime: product.syncTime || at,
+        updatedAt: at,
+        updatedBy: actor.userName,
+      };
+      let next = setE(state, 'passThroughProductsById', product.productId, updated);
+      next = addHistory(next, at, 'passthrough', product.productId,
+        `透传产品「${product.productName}」指标中文名称已更新（${named}/${fields.length}）`,
+        { productId: product.productId });
+      return finish(next, action, true,
+        `已保存「${product.productName}」指标中文名称（${named}/${fields.length} 项），数据接入将按中文名称显示`,
+        { productId: product.productId, named, total: fields.length }, false, at);
+    }
+    case 'passthrough/sync': {
+      const products = E.passThroughProductsById || {};
+      const list = Object.values(products);
+      if (!list.length) return reject(state, action, '暂无透传产品可同步');
+      const nextProducts = Object.fromEntries(list.map((p) => [p.productId, { ...p, syncTime: at, updatedAt: at }]));
+      let next = setEnt(state, 'passThroughProductsById', nextProducts);
+      next = addHistory(next, at, 'passthrough', 'all', `已从物联网平台同步 ${list.length} 个透传产品（代码指标只读，中文名称保留）`, {});
+      return finish(next, action, true, `已从物联网平台同步 ${list.length} 个透传产品；代码指标只读，已维护的中文名称保留`, { count: list.length }, false, at);
+    }
+
     // ================= 绑定 =================
     case 'binding/validate': {
       const draft = payload.draft;
@@ -378,12 +427,22 @@ export function reducer(state, action) {
       // 换绑时继承现有绑定同来源同指标的监控勾选，避免保存新版本后监控配置丢失。
       const prevBinding = E.bindingsByDeviceId[payload.deviceId];
       const prevItem = (prevBinding?.items || []).find(i => i.iotDeviceId === payload.source.iotDeviceId);
-      const autoMetrics = Object.values(E.metricsByKey)
-        .filter(def => def.syncStatus !== '已失效')
-        .map(def => {
-          const prevMetric = (prevItem?.metrics || []).find(m => m.metricCode === def.metricCode);
-          return { metricCode: def.metricCode, metricVersion: def.metricVersion, monitored: !!prevMetric?.monitored };
-        });
+      // 透传产品（2026-12-14）：平台未解析物模型，接入指标 = 产品原始代码字段（非平台指标字典）；
+      // 中文名称由「数据接入 · 透传产品指标」维护，接入侧按名称解析显示。
+      const sourceProductName = (E.sourceDevicesById?.[payload.source.iotDeviceId]?.product) || payload.source.product;
+      const passthroughProduct = Object.values(E.passThroughProductsById || {})
+        .find(p => p.productName === sourceProductName || p.productCode === sourceProductName || p.productId === sourceProductName);
+      const autoMetrics = passthroughProduct
+        ? (passthroughProduct.fields || []).map(ind => {
+          const prevMetric = (prevItem?.metrics || []).find(m => m.metricCode === ind.code);
+          return { metricCode: ind.code, metricVersion: '透传', monitored: !!prevMetric?.monitored };
+        })
+        : Object.values(E.metricsByKey)
+          .filter(def => def.syncStatus !== '已失效')
+          .map(def => {
+            const prevMetric = (prevItem?.metrics || []).find(m => m.metricCode === def.metricCode);
+            return { metricCode: def.metricCode, metricVersion: def.metricVersion, monitored: !!prevMetric?.monitored };
+          });
       const item = { ...payload.source, propertyGroup: payload.source.propertyGroup || '默认属性组', enabled: true, metrics: autoMetrics };
       const mesPrimarySourceId = draft.mesPrimarySourceId || (!draft.items.length ? item.iotDeviceId : null);
       const next = { ...state, ui: { ...state.ui, bindingDraftsByDeviceId: setIn(drafts, key, { ...draft, mesPrimarySourceId, items: [...draft.items, item] }) } };

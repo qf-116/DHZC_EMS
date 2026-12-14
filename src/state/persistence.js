@@ -39,9 +39,13 @@ function migrateParsed(parsed) {
   if (next.ui && next.ui.bindingTemplates) delete next.ui.bindingTemplates;
   // 主数据目录合并（2026-11-05）：设备 / 来源设备 / 指标 / 映射 / 速度配置等种子目录按 key 合并——
   // 新种子补充新增条目（如新设备、新指标），旧快照已有条目保留用户修改，避免目录类新增永远进不来
-  const catalogMergeKeys = ['devicesById', 'sourceDevicesById', 'metricsByKey', 'crosswalkByDeviceId', 'crosswalkByAssetCode', 'speedConfigsById'];
+  const catalogMergeKeys = ['devicesById', 'sourceDevicesById', 'metricsByKey', 'crosswalkByDeviceId', 'crosswalkByAssetCode', 'speedConfigsById', 'passThroughProductsById'];
   for (const k of catalogMergeKeys) {
     if (base.entities[k]) next.entities[k] = { ...base.entities[k], ...(parsed.entities?.[k] || {}) };
+  }
+  // 透传来源设备目录统一（V26）：并行草案使用过的 AOI/激光来源编码不再保留，统一为 IOT-PT-* 两个来源
+  for (const id of ['iot-aoi-30001', 'iot-aoi-30002', 'iot-lm-30011']) {
+    delete next.entities.sourceDevicesById?.[id];
   }
   // 种子移除设备清理（V17）：DEV-007（已停用绑定、无业务关联）从种子删除，旧快照同步移除
   const REMOVED_DEVICES = ['DEV-007'];
@@ -74,12 +78,20 @@ function migrateParsed(parsed) {
   delete next.entities.oeeCounters;
   // 绑定 items 指标回填（V16/V18）：指标目录新增报工事件指标后，旧快照绑定 items 缺失目录指标 —— 补齐（monitored=false）
   const catalogCodes = Object.keys(base.entities.metricsByKey || {});
+  // 透传产品来源不补齐平台指标目录：其接入指标 = 产品代码指标（由命名页维护中文名称）
+  // 旧并行目录键清理（V26 统一为 passThroughProductsById，结构见 src/data/demo/passthrough.js）
+  delete next.entities.passthroughProductsById;
+  const passthroughProductNames = new Set(
+    Object.values(next.entities.passThroughProductsById || {}).map((p) => p.productName),
+  );
   next.entities.bindingsByDeviceId = Object.fromEntries(
     Object.entries(next.entities.bindingsByDeviceId || {})
       .filter(([id]) => !REMOVED_DEVICES.includes(id))
       .map(([id, b]) => {
         const items = (b.items || []).map((item) => {
           const kept = (item.metrics || []).filter((m) => !OBSOLETE_METRICS.has(m.metricCode));
+          const productName = next.entities.sourceDevicesById?.[item.iotDeviceId]?.product;
+          if (passthroughProductNames.has(productName)) return { ...item, metrics: kept };
           const have = new Set(kept.map((m) => m.metricCode));
           const filled = [...kept, ...catalogCodes
             .filter((c) => !have.has(c))

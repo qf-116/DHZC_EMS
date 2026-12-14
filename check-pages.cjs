@@ -28,7 +28,7 @@ const routes = [
   '/repair-orders/execute', '/repair-orders/detail', '/repair-knowledge',
   '/spare-parts-archive', '/spare-parts-stock', '/spare-parts-inbound', '/spare-parts-inbound/detail',
   '/spare-parts-outbound', '/spare-parts-outbound/detail',
-  '/binding-overview', '/binding-templates',
+  '/binding-overview', '/iot-passthrough', '/binding-templates',
   // 2026-10-27 下线页面旧路由（重定向）：平台指标清单 / 报警规则版本 / 通知策略 / 数据质量报表
   '/platform-metrics', '/alarm-rule-versions', '/notification-policy', '/report/quality',
   '/net-config', '/device-capability', '/metric-dictionary', '/point-mapping', '/data-quality', '/data-gap-dead-letter',

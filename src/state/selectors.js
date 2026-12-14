@@ -7,6 +7,7 @@
 import { computeOee, oeeBlockers, oeeLossBreakdown, computeMttrMtbf, pct, round1, productionReportWindowStats } from '../domain/oee.js';
 import { availableQty, stockLevel, spareTotals } from '../domain/spare.js';
 import { deriveReportStatus } from '../domain/repair.js';
+import { metricMeta } from '../domain/metricNaming.js';
 import { reportRows as reportSeedRows } from '../data/demoData.js';
 
 // ---------- 设备 ----------
@@ -69,14 +70,17 @@ export function selectRealtime(state, deviceId) {
     .filter(i => i.enabled)
     // 实时监测行只呈现「监控中」指标（monitored）；未勾选指标仍存储，台账数据指标历史可查
     .flatMap(i => (i.metrics || []).filter(m => m.monitored).map(m => {
-      const def = state.entities.metricsByKey[m.metricCode];
+      // 透传产品指标没有平台指标字典条目：按「产品 → 代码指标」解析中文名称，未命名回退代码
+      const productName = state.entities.sourceDevicesById?.[i.iotDeviceId]?.product
+        || state.entities.sourceDevicesById?.[i.iotDeviceId]?.productName;
+      const meta = metricMeta(state.entities, m.metricCode, productName);
       const sample = disconnected
         ? null
         : samples.find(s => s.sourceId === i.iotDeviceId && s.metricCode === m.metricCode);
       return {
         metricCode: m.metricCode,
-        name: def?.name || m.metricCode,
-        unit: def?.unit || '--',
+        name: meta.name || m.metricCode,
+        unit: meta.unit || '--',
         value: sample ? sample.value : null,          // null ≠ 0：无数据显示 --（硬规则 6）
         sourceTime: sample?.sourceTime || null,
         receiveTime: sample?.receiveTime || null,

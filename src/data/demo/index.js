@@ -7,6 +7,7 @@ import { devices } from './devices.js';
 import { deviceCrosswalk, crosswalkByDeviceId, crosswalkByAssetCode } from './deviceCrosswalk.js';
 import { metrics, metricsByKey } from './metrics.js';
 import { bindingsByDeviceId, bindingVersions, sourceDevices } from './bindings.js';
+import { passThroughProducts } from './passthrough.js';
 import { samples, trends, health, ingestionTasks, DEMO_TIME, DEMO_LAST_SAMPLE_AT } from './samples.js';
 import { alarmRules, alarmRuleVersions, alarmEvents, notificationDeliveries, notificationPolicies } from './alarms.js';
 import { normalizeLegacyRule } from '../../domain/alarmRule.js';
@@ -21,7 +22,8 @@ import { lifecycleTasks, assetChangeRecords, idleApplications, scrapApplications
 
 // V25：程序比对统计报表下线，programCompareById / programBaselines / programHandlesById 容器随页面一并移除
 // （比对异常统一走报警中心「程序比对」规则，统计由报警统计页按规则类型筛选承接）
-export const STORE_VERSION = 25;
+// V26：新增 IoT 透传产品目录 passThroughProductsById（代码指标随平台只读，仅维护中文显示名称）
+export const STORE_VERSION = 26;
 
 export const DEMO_META = {
   mode: 'demo',
@@ -48,6 +50,8 @@ export function createDemoState() {
       bindingVersionsById: Object.fromEntries(bindingVersions.map(v => [v.bindingId, v])),
       sourceDevicesById: Object.fromEntries(sourceDevices.map(s => [s.iotDeviceId, s])),
       metricsByKey,
+      // 物联网平台透传产品（2026-12-14）：未解析物模型的代码指标 + 本系统维护的中文名称
+      passThroughProductsById: Object.fromEntries(passThroughProducts.map(p => [p.productId, p])),
       samplesByKey: Object.fromEntries(samples.map(s => [s.key, s])),
       trends,
       healthByDeviceId: { ...health },

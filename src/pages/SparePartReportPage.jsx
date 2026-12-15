@@ -20,9 +20,7 @@ const { RangePicker } = DatePicker;
 
 const fmt = v => (v === null || v === undefined || v === '' ? '--' : v);
 
-// 备件管理统计报表：由 selectStockRows（库存水位）+ 出库单 / 退库单 / 入库单聚合。
-// 口径：可用 = 现存 − 预留（domain/spare 统一口径）；库存水位按各仓库现存合计 vs 安全 / 最大库存判定；
-// 出库 / 入库 / 退库为演示快照累计数。空值显示 '--'，不伪造 0。
+// 库存水位与对比图均使用各仓库现存合计，日期筛选只影响出入库统计。
 export default function SparePartReportPage() {
   const { message } = App.useApp();
   const state = useDemoState();
@@ -44,13 +42,12 @@ export default function SparePartReportPage() {
 
   const stockRows = useMemo(() => selectStockRows(state), [state]);
   const outbounds = useMemo(() => Object.values(state.entities.outboundsById), [state]);
-  const returns = useMemo(() => Object.values(state.entities.returnsById), [state]);
   const inbounds = useMemo(() => Object.values(state.entities.inboundsById), [state]);
 
-  // 出库 / 入库 / 退库按备件编码累计（统计日期范围：按单据日期过滤后再聚合）
+  // 出入库按单据日期过滤后，按备件编码累计
   const flowBySpare = useMemo(() => {
     const acc = {};
-    const ensure = code => (acc[code] = acc[code] || { outboundQty: 0, outboundCount: 0, returnQty: 0, inboundQty: 0 });
+    const ensure = code => (acc[code] = acc[code] || { outboundQty: 0, outboundCount: 0, inboundQty: 0 });
     for (const ob of outbounds) {
       if (!inRange(ob.date)) continue;
       for (const item of ob.items || []) {
@@ -59,17 +56,13 @@ export default function SparePartReportPage() {
         f.outboundCount += 1;
       }
     }
-    for (const rt of returns) {
-      if (!inRange(rt.date)) continue;
-      ensure(rt.spareCode).returnQty += rt.qty || 0;
-    }
     for (const ib of inbounds) {
       if (ib.status !== '已入库') continue;
       if (!inRange(ib.date)) continue;
       for (const item of ib.items || []) ensure(item.spareCode).inboundQty += item.qty || 0;
     }
     return acc;
-  }, [outbounds, returns, inbounds, range]);
+  }, [outbounds, inbounds, range]);
 
   // 按备件编码聚合各仓库库存
   const allRows = useMemo(() => {
@@ -86,17 +79,15 @@ export default function SparePartReportPage() {
           safe: spare.safe ?? null,
           max: spare.max ?? null,
           warehouses: new Set(),
-          onHand: 0, reserved: 0, available: 0,
+          onHand: 0,
         });
       }
       const agg = bySpare.get(code);
       agg.warehouses.add(row.warehouseId);
       agg.onHand += row.onHand ?? 0;
-      agg.reserved += row.reserved ?? 0;
-      agg.available += row.available ?? 0;
     }
     return [...bySpare.values()].map(r => {
-      const flow = flowBySpare[r.code] || { outboundQty: 0, outboundCount: 0, returnQty: 0, inboundQty: 0 };
+      const flow = flowBySpare[r.code] || { outboundQty: 0, outboundCount: 0, inboundQty: 0 };
       // 库存水位（合计口径）：现存 < 安全 → 低于安全库存；现存 > 最大 → 超过最大库存
       const level = r.safe != null && r.onHand < r.safe ? '低于安全库存'
         : (r.max != null && r.onHand > r.max ? '超过最大库存' : '正常');
@@ -114,10 +105,10 @@ export default function SparePartReportPage() {
 
   const totals = useMemo(() => rows.reduce((a, r) => ({
     inbound: a.inbound + r.inboundQty, outbound: a.outbound + r.outboundQty,
-    ret: a.ret + r.returnQty, count: a.count + r.outboundCount,
+    count: a.count + r.outboundCount,
     low: a.low + (r.level === '低于安全库存' ? 1 : 0),
     over: a.over + (r.level === '超过最大库存' ? 1 : 0),
-  }), { inbound: 0, outbound: 0, ret: 0, count: 0, low: 0, over: 0 }), [rows]);
+  }), { inbound: 0, outbound: 0, count: 0, low: 0, over: 0 }), [rows]);
 
   const exportTasks = useMemo(
     () => selectExportTasks(state).filter(t => t.theme === THEME),
@@ -138,7 +129,7 @@ export default function SparePartReportPage() {
     message.success(`导出任务 ${task.exportId} 已创建`);
   };
 
-  const chartData = rows.map(r => ({ name: r.name, available: r.available, safe: r.safe ?? 0 }));
+  const chartData = rows.map(r => ({ name: r.name, onHand: r.onHand, safe: r.safe ?? 0 }));
 
   const columns = [
     { title: '备件编码', dataIndex: 'code', width: 100 },
@@ -147,14 +138,11 @@ export default function SparePartReportPage() {
     { title: '单位', dataIndex: 'unit', width: 70, render: fmt },
     { title: '覆盖仓库', dataIndex: 'warehouseText', ellipsis: true },
     { title: '现存合计', dataIndex: 'onHand', width: 90, align: 'center', sorter: (a, b) => a.onHand - b.onHand },
-    { title: '预留', dataIndex: 'reserved', width: 80, align: 'center' },
-    { title: <ColTitle title="可用" tip="可用 = 现存 − 预留（与备件台账统一口径）；未配置显示 --" />, dataIndex: 'available', width: 80, align: 'center', render: v => <Tag color="processing">{v}</Tag> },
     { title: '安全库存', dataIndex: 'safe', width: 90, align: 'center', render: fmt },
     { title: '最大库存', dataIndex: 'max', width: 90, align: 'center', render: fmt },
     { title: <ColTitle title="库存水位" tip="按各仓库现存合计与安全 / 最高库存判定：低于安全库存 / 超储 / 正常（与备件台账判定一致）" />, dataIndex: 'level', width: 120, render: v => <StatusTag value={v} /> },
     { title: '入库累计', dataIndex: 'inboundQty', width: 90, align: 'center', render: v => (v > 0 ? <Tag color="success">+{v}</Tag> : '--') },
     { title: '出库累计', dataIndex: 'outboundQty', width: 90, align: 'center', render: v => (v > 0 ? <Tag color="orange">-{v}</Tag> : '--') },
-    { title: '退库累计', dataIndex: 'returnQty', width: 90, align: 'center', render: v => (v > 0 ? <Tag color="success">+{v}</Tag> : '--') },
     { title: '出库单数', dataIndex: 'outboundCount', width: 90, align: 'center', render: v => (v > 0 ? v : '--') },
   ];
 
@@ -202,11 +190,10 @@ export default function SparePartReportPage() {
         <MetricTile label="超过最大库存" value={totals.over} unit="种" color="#dc2626" />
         <MetricTile label="入库累计" value={totals.inbound} color="#16a34a" />
         <MetricTile label="出库累计" value={totals.outbound} />
-        <MetricTile label="退库累计" value={totals.ret} color="#1668dc" />
         <MetricTile label="出库单数" value={totals.count} unit="单" />
       </div>
       {chartData.length > 0 && (
-        <Card size="small" title="可用库存 / 安全库存对比" style={{ marginBottom: 12 }}>
+        <Card size="small" title="现存合计 / 安全库存对比" style={{ marginBottom: 12 }}>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chartData} margin={{ top: 6, right: 12, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e8ea" vertical={false} />
@@ -214,7 +201,7 @@ export default function SparePartReportPage() {
               <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
               <Tooltip formatter={v => `${v}`} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="available" name="可用库存" fill="#00b8d4" barSize={18} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="onHand" name="现存合计" fill="#00b8d4" barSize={18} radius={[3, 3, 0, 0]} />
               <Bar dataKey="safe" name="安全库存" fill="#c2cfd8" barSize={18} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -230,7 +217,7 @@ export default function SparePartReportPage() {
         />
       ) : (
         <Card size="small">
-          <Table rowKey="code" size="small" scroll={{ x: 1500 }} dataSource={rows} columns={columns} pagination={false} />
+          <Table rowKey="code" size="small" scroll={{ x: 1200 }} dataSource={rows} columns={columns} pagination={false} />
         </Card>
       )}
       {exportTasks.length > 0 && (
